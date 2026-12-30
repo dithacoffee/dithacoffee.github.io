@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Menu Ditha Coffee</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef7f0;color:#14261a;font:15px/1.4 system-ui,sans-serif}
+header{background:#00802b;color:#fff;text-align:center;padding:20px 12px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;white-space:pre-line}
+main{max-width:640px;margin:auto;padding:12px}input{width:100%;padding:11px;border-radius:10px;border:1px solid #d3e6d8;font:inherit;margin-bottom:8px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}.tabs button{white-space:nowrap;border:1px solid #d3e6d8;background:#fff;color:inherit;border-radius:20px;padding:6px 14px;font:inherit}.tabs button.on{background:#00802b;color:#fff}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:10px}.item{position:relative;background:#fff;border:1px solid #d3e6d8;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.badge{position:absolute;top:8px;left:8px;max-width:calc(100% - 16px);background:#3f464b;color:#fff;border-radius:5px;padding:3px 8px;font-size:11px;font-weight:600;text-transform:uppercase;overflow:hidden;white-space:nowrap}
+.pic{aspect-ratio:1;width:100%;object-fit:cover;display:block}.nm{padding:8px 10px;color:#2e7d4f;flex:1}.hg{padding:8px 10px;color:#2e7d4f;font-weight:700;border-top:1px solid #d3e6d8}
+.kartu{background:#fff;border:1px solid #d3e6d8;border-radius:12px;padding:14px;margin-top:14px;white-space:pre-line}.no{font-size:22px;font-weight:700;letter-spacing:1px}
+.salin,.wa{display:inline-block;margin-top:8px;background:#00802b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font:inherit;text-decoration:none}
+</style></head><body>
+<header><h1>Ditha Coffee</h1><p id="info">Jln Tugu No. 44, Siborongborong</p></header>
+<main><input id="cari" type="search" placeholder="Cari menu…"><div class="tabs" id="kat"></div><div class="menu" id="menu"><p>Memuat menu…</p></div><div id="bawah"></div></main>
+<script>
+const URL_MENU='https://ditha-coffee-shop-default-rtdb.asia-southeast1.firebasedatabase.app/publik.json';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const G={
+kopi:['#efe3d5','<path d="M28 46h38v14a19 19 0 0 1-38 0z" fill="#fff"/><path d="M66 50h4a8 8 0 0 1 0 17h-6" fill="none" stroke="#fff" stroke-width="5"/><ellipse cx="47" cy="47" rx="17" ry="4" fill="#7a4522"/><path d="M40 37c-5-6 5-8 0-15M54 37c-5-6 5-8 0-15" fill="none" stroke="#a87b5c" stroke-width="3" stroke-linecap="round"/><path d="M24 84h46" stroke="#8a4b25" stroke-width="4" stroke-linecap="round"/>'],
+teh:['#e6efd9','<path d="M32 28h36l-5 54H37z" fill="#fff"/><path d="M35 44h30l-4 35H39z" fill="#c9822f"/><path d="M58 16l-8 40" stroke="#4f8a4b" stroke-width="4"/><rect x="40" y="50" width="10" height="10" rx="2" fill="#fff" opacity=".6"/>'],
+jus:['#ffeacc','<path d="M32 30h36l-5 52H37z" fill="#fff"/><path d="M34.5 44h31l-3.800 35H38.300z" fill="#f59b23"/><circle cx="67" cy="30" r="13" fill="#ffc14d"/><circle cx="67" cy="30" r="9" fill="#ffe0a3"/><path d="M52 14l-6 40" stroke="#d9482f" stroke-width="4"/>'],
+koktail:['#dceef2','<path d="M24 26h52L50 55z" fill="#fff"/><path d="M31 34h38L50 55z" fill="#2fb3a3"/><path d="M50 54v25M36 81h28" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="68" cy="27" r="9" fill="#a9cf3f"/>'],
+botol:['#dde8f4','<path d="M43 16h14v14c8 7 9 10 9 18v32a5 5 0 0 1-5 5H39a5 5 0 0 1-5-5V48c0-8 1-11 9-18z" fill="#fff"/><rect x="34" y="52" width="32" height="18" fill="#3f7fc4"/><rect x="42" y="11" width="16" height="7" rx="2" fill="#3f7fc4"/>'],
+nasi:['#fbe7d0','<ellipse cx="50" cy="66" rx="38" ry="15" fill="#fff"/><path d="M24 64c2-34 50-34 52 0c-14 9-38 9-52 0z" fill="#d98a2b"/><ellipse cx="50" cy="42" rx="15" ry="9" fill="#fff"/><circle cx="50" cy="41" r="5" fill="#ffc21f"/><circle cx="34" cy="58" r="3" fill="#4f8a4b"/><circle cx="62" cy="57" r="3" fill="#d9482f"/>'],
+mie:['#fde3dc','<path d="M18 50h64c-2 20-15 32-32 32S20 70 18 50z" fill="#c9452f"/><path d="M24 50c4-14 10 4 16-9s10 8 16-4s11 3 20 13z" fill="#f2c14e"/><path d="M50 40l26-26M60 42l24-22" stroke="#7a4522" stroke-width="3.500" stroke-linecap="round"/>'],
+lauk:['#e0ecef','<ellipse cx="50" cy="60" rx="40" ry="22" fill="#fff"/><path d="M24 58c12-18 34-18 46-2l12-10v26l-12-10c-12 16-34 14-46-4z" fill="#c77f3a"/><circle cx="35" cy="55" r="2.500" fill="#3b2415"/><path d="M45 50l6 16M55 50l6 14" stroke="#8a4b25" stroke-width="3"/>'],
+camilan:['#fff0c9','<path d="M34 46l-6-26M44 46l-1-32M55 46l4-30M64 46l10-24" stroke="#f2b632" stroke-width="7" stroke-linecap="round"/><path d="M27 44h46l-7 40H34z" fill="#d9482f"/><circle cx="50" cy="62" r="9" fill="#fff"/>']};
+function jenis(p){
+  const n=p.nama.toLowerCase(),k=(p.kategori||'').toLowerCase(),has=(x,...w)=>w.some(y=>new RegExp('\\b'+y).test(x));
+  if(has(n,'nasi'))return 'nasi';
+  if(has(n,'mie','mihun','bihun','kwet','indomie','spageti','soto','cah'))return 'mie';
+  if(has(n,'ikan','ayam bakar','pecel','soup')&&!has(n,'puding'))return 'lauk';
+  if(has(n,'bakso','sosis','telur','puding'))return 'camilan';
+  if(has(n,'juice','jus')||k==='juice')return 'jus';
+  if(has(n,'tea','teh','bandrek')||k==='tea')return 'teh';
+  if(has(k,'moctail','koktail'))return 'koktail';
+  if(has(n,'bir','aqua','bear','zoda'))return 'botol';
+  if(has(k,'coffee','signature','manual','non')||has(n,'latte','coffee','coffe','milo','americano'))return 'kopi';
+  if(has(k,'snack'))return 'camilan';
+  if(has(k,'ikan','menu'))return 'lauk';
+  return 'jus';
+}
+const gambar=p=>{const [bg,isi]=G[jenis(p)];return `<svg class="pic" viewBox="0 0 100 100" style="background:${bg}" aria-hidden="true">${isi}</svg>`};
+let D=null,kat='Semua',lama='';
+function tampil(){
+  const q=$('#cari').value.toLowerCase(),menu=D.menu||[];
+  $('#kat').innerHTML=['Semua',...new Set(menu.map(p=>p.k))].map(k=>`<button class="${k===kat?'on':''}" data-k="${esc(k)}">${esc(k)}</button>`).join('');
+  $('#menu').innerHTML=menu.filter(p=>(kat==='Semua'||p.k===kat)&&p.n.toLowerCase().includes(q)).map(p=>`<div class="item">${D.gambar===false?'':/^data:image\//.test(p.f||'')?`<img class="pic" alt="" src="${esc(p.f)}">`:gambar({nama:p.n,kategori:p.k})}${D.gambar===false?'':`<span class="badge">${esc(p.k)}</span>`}<span class="nm">${esc(p.n)}</span>${D.harga===false?'':`<span class="hg">Rp ${(+p.h||0).toLocaleString('id-ID')}</span>`}</div>`).join('')||'<p>Tidak ada menu.</p>';
+}
+function bawah(){
+  const r=D.rek||{};let h='';
+  if(D.tentang)h+=`<div class="kartu">${esc(D.tentang)}</div>`;
+  if(r.no)h+=`<div class="kartu"><b>Pembayaran transfer</b>\n${esc(r.bank)}\n<span class="no">${esc(r.no)}</span>\na.n. ${esc(r.an)}\n<button class="salin" data-salin="${esc(r.no)}">Salin nomor rekening</button>\nTunjukkan bukti transfer ke kasir.</div>`;
+  const wa=String(D.wa||'').replace(/\D/g,'').replace(/^0/,'62');
+  if(wa)h+=`<a class="wa" href="https://wa.me/${wa}">Hubungi lewat WhatsApp</a>`;
+  $('#bawah').innerHTML=h;$('#info').textContent=D.info||'Jln Tugu No. 44, Siborongborong';
+}
+async function muat(){
+  try{const r=await fetch(URL_MENU,{cache:'no-store'});if(!r.ok)throw 0;const t=await r.text();if(t===lama)return;lama=t;D=JSON.parse(t);if(!D){$('#menu').innerHTML='<p>Menu belum diterbitkan.</p>';return}tampil();bawah()}
+  catch(e){if(!D)$('#menu').innerHTML='<p>Menu belum bisa dimuat. Cek internet lalu muat ulang.</p>'}
+}
+$('#cari').oninput=()=>D&&tampil();
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k){kat=b.dataset.k;tampil()}if(b.dataset.salin){try{await navigator.clipboard.writeText(b.dataset.salin);b.textContent='Disalin ✓'}catch(x){b.textContent='Tekan lama nomor untuk menyalin'}}});
+muat();setInterval(muat,60000);
+</script></body></html>
