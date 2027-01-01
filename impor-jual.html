@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Impor penjualan - Kasir Ditha</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:480px;margin:auto;padding:16px}input,button,select{box-sizing:border-box;font:inherit;border-radius:8px;border:1px solid #bbb;padding:9px}#f input,button{width:100%;margin:4px 0 10px}button{background:#00802b;color:#fff;border:0;padding:12px}.r{display:flex;gap:8px;align-items:center;border-bottom:1px solid #ddd;padding:8px 0}.r span{flex:1}.r input{width:22px;height:22px}</style></head><body>
+<h3>Impor penjualan ke Kasir Ditha</h3>
+<p id="nojs" style="color:#b00"><b>Tombol belum aktif.</b> Buka halaman ini lewat Chrome dari alamat web.</p>
+<form id="f" method="post">Email kasir<input id="email" type="email" required>Kata sandi<input id="pw" type="password" required>File penjualan (.xlsx)<input id="file" type="file" accept=".xlsx" required><button id="go" disabled>Masuk dan lihat dulu</button></form>
+<div id="out"></div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const KEY='AIzaSyCuSgpbZgSs2L6ZR2LILADM-MvCmOk6zTA',DB='https://ditha-coffee-shop-default-rtdb.asia-southeast1.firebasedatabase.app/ditha/hari/';
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID'),dd=n=>String(n).padStart(2,'0'),jam=t=>{const d=new Date(t);return dd(d.getHours())+':'+dd(d.getMinutes())};
+const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error('Data tidak bisa dibaca ('+r.status+').');return await r.json()||{}};
+$('nojs').hidden=true;$('go').disabled=false;
+$('f').onsubmit=async e=>{e.preventDefault();const out=$('out');out.textContent='Memuat…';
+try{
+const wb=XLSX.read(await $('file').files[0].arrayBuffer());
+const X=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]).filter(r=>r.Struk&&r.Status==='Lunas').map(r=>{const c=XLSX.SSF.parse_date_code(r.Tanggal),at=new Date(c.y,c.m-1,c.d,c.H,c.M,Math.floor(c.S)).getTime();
+ return{struk:String(r.Struk),id:'imp-'+String(r.Struk).replace(/[^\w-]/g,''),at,hari:c.y+'-'+dd(c.m)+'-'+dd(c.d),total:Number(r['Total Harga']),modal:Number(r['Harga Pokok'])||0}});
+if(!X.length)throw new Error('Tidak ada transaksi Lunas di file ini.');
+const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),password:$('pw').value,returnSecureToken:true})});
+const j=await r.json();if(!r.ok)throw new Error('Gagal masuk. Cek email dan kata sandi.');$('pw').value='';
+const url=h=>DB+h+'.json?auth='+j.idToken,ada={};
+for(const h of new Set(X.map(x=>x.hari)))ada[h]=Object.entries((await get(url(h))).t||{});
+const L=X.filter(x=>!ada[x.hari].some(([id])=>id===x.id));
+const mirip=x=>ada[x.hari].some(([,t])=>!t.batal&&t.total===x.total&&Math.abs(t.at-x.at)<6e5);
+const lama=Object.values(ada).flat().map(e=>e[1]).filter(t=>!t.batal);
+out.innerHTML='<p>Sudah ada di kasir pada tanggal itu: <b>'+lama.length+' transaksi</b>'+(lama.length?' ('+lama.map(t=>jam(t.at)+' '+rp(t.total)).map(esc).join(', ')+')':'')+'.<br>Sudah pernah diimpor, dilewati: '+(X.length-L.length)+'</p><p>Hilangkan centang kalau sudah diinput. Ubah cara bayar kalau bukan tunai.</p>'+
+ L.map((x,i)=>'<div class="r"><input type="checkbox" id="c'+i+'"'+(mirip(x)?'':' checked')+'><span>'+esc(x.struk)+' · '+jam(x.at)+'<br><b>'+rp(x.total)+'</b>'+(mirip(x)?' <i>(mirip yang sudah ada)</i>':'')+'</span><select id="m'+i+'"><option>Tunai</option><option>Transfer</option><option>QRIS</option></select></div>').join('')+(L.length?'<button id="ok">Impor yang dicentang</button>':'');
+if(!L.length)return;
+$('ok').onclick=async ev=>{ev.target.disabled=true;const per={};let n=0,jml=0;
+ L.forEach((x,i)=>{if(!$('c'+i).checked)return;n++;jml+=x.total;(per[x.hari]=per[x.hari]||{tgl:x.hari})['t/'+x.id]={at:x.at,items:[{pid:'',nama:'Penjualan '+x.struk,q:1,harga:x.total,modal:x.modal}],total:x.total,bayar:x.total,metode:$('m'+i).value,kasir:'Impor',shift:new Date(x.at).getHours()<15?'Pagi':'Sore'}});
+ try{for(const h in per){const s=await fetch(url(h),{method:'PATCH',body:JSON.stringify(per[h])});if(!s.ok)throw 0}out.innerHTML='<p><b>Selesai.</b> '+n+' transaksi, '+rp(jml)+'. Cek Laporan di aplikasi kasir.</p>'}
+ catch(z){ev.target.disabled=false;ev.target.textContent='Gagal, coba lagi (tidak akan dobel)'}};
+}catch(z){out.textContent=z.message}};
+</script></body></html>
